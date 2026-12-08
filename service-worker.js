@@ -1,4 +1,4 @@
-const CACHE="lime-train-v4";
+const CACHE="lime-train-v5";
 const FILES=["./","./index.html","./manifest.webmanifest","./icon.svg"];
 
 self.addEventListener("install",event=>{
