@@ -63,7 +63,7 @@ document.querySelectorAll(".daynav button").forEach(b=>b.addEventListener("click
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const host=document.getElementById('exerciseScene');
-let renderer,scene,camera,rig,apparatus,contentGroup,raf=0,clock=new THREE.Clock(),activeKind='curl',activeItem=null;
+let renderer,scene,camera,rig,apparatus,contentGroup,machineParts=[],raf=0,clock=new THREE.Clock(),activeKind='curl',activeItem=null;
 const mat=(color,metalness=0,roughness=.55)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const lime=mat(0xbaff35,.35,.32),dark=mat(0x263522,.65,.38),steel=mat(0x82947a,.8,.3),skin=mat(0xc58f68,0,.62),gray=mat(0x687465,.1,.7),red=mat(0xf13d49,.1,.38),bone=mat(0xd4ddc9,.15,.4);
 function mesh(g,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
@@ -99,22 +99,23 @@ function makePerson(active){
 function addBench(x,z,width=.65){box(apparatus,x,.72,z,width,.12,.38,steel);box(apparatus,x,.39,z,.12,.66,.12,dark)}
 function addCable(){box(apparatus,1.12,1.45,-.15,.13,2.7,.16,dark);box(apparatus,1.12,2.82,-.15,.36,.12,.2,steel);cyl(new THREE.Vector3(1.12,2.65,-.15),new THREE.Vector3(1.12,1.75,-.15),.12,lime,apparatus);link(apparatus,[1.12,1.72,-.15],[.65,1.15,.1],.012,steel)}
 function dumbbell(parent,x,y,z){const g=new THREE.Group();parent.add(g);g.position.set(x,y,z);cyl(new THREE.Vector3(-.14,0,0),new THREE.Vector3(.14,0,0),.025,steel,g);for(const q of [-1,1]){mesh(new THREE.CylinderGeometry(.085,.085,.055,20),dark,g,q*.14,0,0).rotation.z=Math.PI/2}return g}
+function movingLever(x,y,z,length,side=1){const g=new THREE.Group();g.position.set(x,y,z);apparatus.add(g);link(g,[0,0,0],[side*length,-length*.5,0],.055,steel);sphere(g,side*length,-length*.5,0,.085,lime);machineParts.push(g);return g}
 function buildEquipment(kind,item){
- apparatus=new THREE.Group();contentGroup.add(apparatus);
+ apparatus=new THREE.Group();contentGroup.add(apparatus);machineParts=[];
  const name=item[0].toLowerCase(),eq=item[2].toLowerCase();
  box(apparatus,0,.015,0,4,.03,2.6,mat(0x31402b));
  if(eq.includes('kurzhantel')){if(name.includes('t-bank')){addBench(.45,-.15,.75);const bar=box(apparatus,.2,1.2,.12,.65,.08,.12,steel);bar.rotation.z=-.22;}else{dumbbell(apparatus,-.2,1.18,.18);dumbbell(apparatus,.2,1.18,.18)}}
  else if(eq.includes('kabel')){addCable();if(name.includes('rudern')){box(apparatus,.85,.35,.1,.48,.12,.42,steel);link(apparatus,[.94,.45,.1],[.94,1.15,.1],.035,steel)}}
  else if(name.includes('preacher')){addBench(.15,.15,.8);const pad=box(apparatus,.12,1.12,.28,.7,.35,.35,lime);pad.rotation.z=-.18;box(apparatus,.12,.82,.22,.55,.08,.25,steel)}
- else if(name.includes('brustpresse')||name.includes('schulterpresse')||name.includes('dips')){addBench(.35,-.1);box(apparatus,.35,1.25,-.2,.12,.9,.12,steel);for(const x of [-.42,.42]){link(apparatus,[.35,1.75,-.2],[.35+x,1.45,-.05],.045,steel);link(apparatus,[.35+x,1.45,-.05],[.35+x,1.05,.05],.045,steel)}}
- else if(name.includes('butterfly')||name.includes('fliegende')||name.includes('seitheben')||name.includes('reverse')){addBench(.35,-.1);for(const x of [-.5,.5]){link(apparatus,[.35,1.25,-.2],[.35+x,1.75,-.1],.06,steel);sphere(apparatus,.35+x,1.75,-.1,.09,lime)}}
- else if(name.includes('beinstrecker')||name.includes('beinbeuger')||name.includes('adduktoren')){addBench(.35,-.1);box(apparatus,.15,1.0,.2,.18,.7,.2,steel);cyl(new THREE.Vector3(.15,.45,.2),new THREE.Vector3(.15,.45,.65),.1,lime,apparatus)}
- else if(name.includes('hackenschmidt')){for(const x of [-.55,.55])link(apparatus,[x,.1,-.2],[x,2.55,-.2],.06,steel);box(apparatus,0,2.2,-.2,1.25,.18,.45,lime);box(apparatus,0,1.65,-.2,.7,.12,.35,steel)}
+ else if(name.includes('brustpresse')||name.includes('schulterpresse')||name.includes('dips')){addBench(.35,-.1);box(apparatus,.35,1.25,-.2,.12,.9,.12,steel);for(const side of [-1,1])movingLever(.35+side*.25,1.72,-.12,.62,side)}
+ else if(name.includes('butterfly')||name.includes('fliegende')||name.includes('seitheben')||name.includes('reverse')){addBench(.35,-.1);movingLever(.35,1.45,-.2,.62,-1);movingLever(.35,1.45,-.2,.62,1)}
+ else if(name.includes('beinstrecker')||name.includes('beinbeuger')||name.includes('adduktoren')){addBench(.35,-.1);box(apparatus,.15,1.0,.2,.18,.7,.2,steel);const lever=new THREE.Group();lever.position.set(.15,.62,.2);apparatus.add(lever);cyl(new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.3,.42),.1,lime,lever);machineParts.push(lever)}
+ else if(name.includes('hackenschmidt')){for(const x of [-.55,.55])link(apparatus,[x,.1,-.2],[x,2.55,-.2],.06,steel);const sled=new THREE.Group();apparatus.add(sled);box(sled,0,2.2,-.2,1.25,.18,.45,lime);box(sled,0,1.65,-.2,.7,.12,.35,steel);machineParts.push(sled)}
  else if(name.includes('hip thrust')){addBench(.25,.15,.85);box(apparatus,.25,1.0,.15,.8,.16,.4,lime)}
  else if(name.includes('waden')){addBench(.35,-.1);box(apparatus,.35,1.9,-.15,.9,.15,.3,steel)}
  else {addBench(.35,-.1)}
 }
-function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left,R=rig.limbs.right,LL=rig.limbs.leftLeg,RL=rig.limbs.rightLeg;const n=activeKind;
+function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left,R=rig.limbs.right,LL=rig.limbs.leftLeg,RL=rig.limbs.rightLeg;const n=activeKind;machineParts.forEach((p,i)=>{p.rotation.z=0;p.position.y=p.userData.baseY??p.position.y;if(n==='chestpress'||n==='shoulderpress'||n==='press')p.rotation.z=-.42*(.5+.5*v);else if(n==='fly'||n==='lateral'||n==='reverse')p.rotation.z=(i===0?-.55:.55)*(.5+.5*v);else if(n==='legextension'||n==='legcurl'||n==='leg')p.rotation.z=.55*(.5+.5*v);else if(n==='hack')p.position.y=2.2-.12*(.5+.5*v)});
  L.upper.rotation.z=R.upper.rotation.z=0;L.fore.rotation.z=R.fore.rotation.z=0;LL.hip.rotation.z=RL.hip.rotation.z=0;LL.knee.rotation.z=RL.knee.rotation.z=0;rig.torso.rotation.x=0;rig.root.position.y=0;
  if(n==='curl'){L.fore.rotation.z=R.fore.rotation.z=-.95*(.5+.5*v)}
  else if(n==='row'){L.upper.rotation.z=R.upper.rotation.z=.32*v;L.fore.rotation.z=R.fore.rotation.z=-.15*v}
