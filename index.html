@@ -118,11 +118,16 @@ function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left
  L.upper.rotation.z=R.upper.rotation.z=0;L.fore.rotation.z=R.fore.rotation.z=0;rig.torso.rotation.x=0;rig.root.position.y=0;
  if(n==='curl'){L.fore.rotation.z=R.fore.rotation.z=-.95*(.5+.5*v)}
  else if(n==='row'){L.upper.rotation.z=R.upper.rotation.z=.32*v;L.fore.rotation.z=R.fore.rotation.z=-.15*v}
- else if(n==='press'){L.upper.rotation.z=R.upper.rotation.z=-.65*(.5+.5*v);L.fore.rotation.z=R.fore.rotation.z=-.2}
+ else if(n==='press'||n==='chestpress'||n==='shoulderpress'){L.upper.rotation.z=R.upper.rotation.z=(n==='shoulderpress'?-0.85:-.65)*(.5+.5*v);L.fore.rotation.z=R.fore.rotation.z=-.2}
  else if(n==='fly'){L.upper.rotation.z=-.65*(.5+.5*v);R.upper.rotation.z=.65*(.5+.5*v)}
+ else if(n==='lateral'){L.upper.rotation.z=-1.05*(.5+.5*v);R.upper.rotation.z=1.05*(.5+.5*v)}
+ else if(n==='reverse'){L.upper.rotation.z=-.95*(.5+.5*v);R.upper.rotation.z=.95*(.5+.5*v)}
  else if(n==='extension'){L.fore.rotation.z=R.fore.rotation.z=.95*(.5+.5*v)}
- else if(n==='squat'||n==='lunge'){rig.root.position.y=-.14*(.5+.5*v);rig.torso.rotation.x=.1*(.5+.5*v)}
- else if(n==='leg'){L.upper.rotation.z=R.upper.rotation.z=.45*(.5+.5*v)}
+ else if(n==='squat'){rig.root.position.y=-.14*(.5+.5*v);rig.torso.rotation.x=.1*(.5+.5*v)}
+ else if(n==='leg'||n==='legextension'){L.upper.rotation.z=R.upper.rotation.z=.45*(.5+.5*v)}
+ else if(n==='legcurl'){L.upper.rotation.z=R.upper.rotation.z=-.35*(.5+.5*v)}
+ else if(n==='hack'||n==='lunge'){rig.root.position.y=-.14*(.5+.5*v);rig.torso.rotation.x=.1*(.5+.5*v)}
+ else if(n==='hipthrust'){rig.torso.rotation.x=-.22*(.5+.5*v);rig.root.position.y=.05*(.5+.5*v)}
  else if(n==='adduct'){L.upper.rotation.z=-.18*v;R.upper.rotation.z=.18*v}
  else if(n==='crunch'){rig.torso.rotation.x=.22*(.5+.5*v)}
  else if(n==='calf'){rig.root.position.y=.07*(.5+.5*v)}
