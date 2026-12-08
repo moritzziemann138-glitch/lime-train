@@ -89,10 +89,10 @@ function makePerson(active){
   const fore=new THREE.Group();fore.position.set(side*.16,-.43,0);upper.add(fore);link(fore,[0,0,0],[side*.02,-.39,.04],.06,skin);
   const hand=sphere(fore,side*.02,-.42,.04,.075,skin);
   limbs[side<0?'left':'right']={upper,fore,shoulder,elbow,wrist,hand};
-  const hip=new THREE.Vector3(side*.15,1.2,0),knee=new THREE.Vector3(side*.18,.67,.02),ankle=new THREE.Vector3(side*.18,.12,.02);
-  const thigh=mesh(new THREE.CapsuleGeometry(.105,.43,6,12),skin,root,side*.15,.91,0);const shin=mesh(new THREE.CapsuleGeometry(.075,.43,6,12),skin,root,side*.18,.35,.02);
+  const hipGroup=new THREE.Group();hipGroup.position.set(side*.15,1.2,0);root.add(hipGroup);link(hipGroup,[0,0,0],[side*.025,-.53,0],.105,skin);
+  const kneeGroup=new THREE.Group();kneeGroup.position.set(side*.025,-.53,0);hipGroup.add(kneeGroup);link(kneeGroup,[0,0,0],[side*.015,-.52,.02],.075,skin);box(kneeGroup,side*.015,-.54,.1,.2,.09,.35,dark);
+  limbs[side<0?'leftLeg':'rightLeg']={hip:hipGroup,knee:kneeGroup};
   muscle('quads',side*.15,.91,.08,.11,.26,.09);muscle('hamstrings',side*.15,.91,-.08,.1,.25,.08);muscle('glutes',side*.15,1.2,-.06,.13,.12,.1);muscle('adductors',side*.07,.88,.015,.07,.2,.06);muscle('calves',side*.18,.34,-.03,.085,.19,.08);
-  box(root,side*.18,.07,.08,.2,.09,.35,dark);
  }
  return {root,limbs,torso,muscles};
 }
@@ -114,8 +114,8 @@ function buildEquipment(kind,item){
  else if(name.includes('waden')){addBench(.35,-.1);box(apparatus,.35,1.9,-.15,.9,.15,.3,steel)}
  else {addBench(.35,-.1)}
 }
-function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left,R=rig.limbs.right;const n=activeKind;
- L.upper.rotation.z=R.upper.rotation.z=0;L.fore.rotation.z=R.fore.rotation.z=0;rig.torso.rotation.x=0;rig.root.position.y=0;
+function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left,R=rig.limbs.right,LL=rig.limbs.leftLeg,RL=rig.limbs.rightLeg;const n=activeKind;
+ L.upper.rotation.z=R.upper.rotation.z=0;L.fore.rotation.z=R.fore.rotation.z=0;LL.hip.rotation.z=RL.hip.rotation.z=0;LL.knee.rotation.z=RL.knee.rotation.z=0;rig.torso.rotation.x=0;rig.root.position.y=0;
  if(n==='curl'){L.fore.rotation.z=R.fore.rotation.z=-.95*(.5+.5*v)}
  else if(n==='row'){L.upper.rotation.z=R.upper.rotation.z=.32*v;L.fore.rotation.z=R.fore.rotation.z=-.15*v}
  else if(n==='press'||n==='chestpress'||n==='shoulderpress'){L.upper.rotation.z=R.upper.rotation.z=(n==='shoulderpress'?-0.85:-.65)*(.5+.5*v);L.fore.rotation.z=R.fore.rotation.z=-.2}
@@ -123,10 +123,9 @@ function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left
  else if(n==='lateral'){L.upper.rotation.z=-1.05*(.5+.5*v);R.upper.rotation.z=1.05*(.5+.5*v)}
  else if(n==='reverse'){L.upper.rotation.z=-.95*(.5+.5*v);R.upper.rotation.z=.95*(.5+.5*v)}
  else if(n==='extension'){L.fore.rotation.z=R.fore.rotation.z=.95*(.5+.5*v)}
- else if(n==='squat'){rig.root.position.y=-.14*(.5+.5*v);rig.torso.rotation.x=.1*(.5+.5*v)}
- else if(n==='leg'||n==='legextension'){L.upper.rotation.z=R.upper.rotation.z=.45*(.5+.5*v)}
- else if(n==='legcurl'){L.upper.rotation.z=R.upper.rotation.z=-.35*(.5+.5*v)}
- else if(n==='hack'||n==='lunge'){rig.root.position.y=-.14*(.5+.5*v);rig.torso.rotation.x=.1*(.5+.5*v)}
+ else if(n==='squat'||n==='hack'||n==='lunge'){const bend=.5+.5*v;rig.root.position.y=-.12*bend;rig.torso.rotation.x=.09*bend;LL.hip.rotation.z=RL.hip.rotation.z=.38*bend;LL.knee.rotation.z=RL.knee.rotation.z=-.62*bend}
+ else if(n==='leg'||n==='legextension'){LL.knee.rotation.z=RL.knee.rotation.z=.8*(.5+.5*v)}
+ else if(n==='legcurl'){LL.knee.rotation.z=RL.knee.rotation.z=-.85*(.5+.5*v)}
  else if(n==='hipthrust'){rig.torso.rotation.x=-.22*(.5+.5*v);rig.root.position.y=.05*(.5+.5*v)}
  else if(n==='adduct'){L.upper.rotation.z=-.18*v;R.upper.rotation.z=.18*v}
  else if(n==='crunch'){rig.torso.rotation.x=.22*(.5+.5*v)}
