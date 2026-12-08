@@ -115,7 +115,7 @@ function buildEquipment(kind,item){
  else if(name.includes('waden')){addBench(.35,-.1);box(apparatus,.35,1.9,-.15,.9,.15,.3,steel)}
  else {addBench(.35,-.1)}
 }
-function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left,R=rig.limbs.right,LL=rig.limbs.leftLeg,RL=rig.limbs.rightLeg;const n=activeKind;machineParts.forEach((p,i)=>{p.rotation.z=0;p.position.y=p.userData.baseY??p.position.y;if(n==='chestpress'||n==='shoulderpress'||n==='press')p.rotation.z=-.42*(.5+.5*v);else if(n==='fly'||n==='lateral'||n==='reverse')p.rotation.z=(i===0?-.55:.55)*(.5+.5*v);else if(n==='legextension'||n==='legcurl'||n==='leg')p.rotation.z=.55*(.5+.5*v);else if(n==='hack')p.position.y=2.2-.12*(.5+.5*v)});
+function animatePose(t){if(!rig)return;const v=Math.sin(t*1.25),L=rig.limbs.left,R=rig.limbs.right,LL=rig.limbs.leftLeg,RL=rig.limbs.rightLeg;const n=activeKind;machineParts.forEach((p,i)=>{p.rotation.z=0;p.position.y=p.userData.baseY??p.position.y;if(n==='chestpress'||n==='shoulderpress'||n==='press')p.rotation.z=-.42*(.5+.5*v);else if(n==='fly'||n==='lateral'||n==='reverse')p.rotation.z=(i===0?-.55:.55)*(.5+.5*v);else if(n==='legextension'||n==='legcurl'||n==='leg')p.rotation.z=.55*(.5+.5*v);else if(n==='hack')p.position.y=-.12*(.5+.5*v)});
  L.upper.rotation.z=R.upper.rotation.z=0;L.fore.rotation.z=R.fore.rotation.z=0;LL.hip.rotation.z=RL.hip.rotation.z=0;LL.knee.rotation.z=RL.knee.rotation.z=0;rig.torso.rotation.x=0;rig.root.position.y=0;
  if(n==='curl'){L.fore.rotation.z=R.fore.rotation.z=-.95*(.5+.5*v)}
  else if(n==='row'){L.upper.rotation.z=R.upper.rotation.z=.32*v;L.fore.rotation.z=R.fore.rotation.z=-.15*v}
