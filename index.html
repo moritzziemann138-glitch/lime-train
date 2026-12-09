@@ -228,7 +228,7 @@ $('colorBackdrop').addEventListener('click',e=>{if(e.target===$('colorBackdrop')
  const key='limeTrainLastPageExit_v1',now=Date.now();
  let last=0;try{last=Number(localStorage.getItem(key)||0)}catch(e){}
  try{localStorage.removeItem(key)}catch(e){}
- if(last&&now-last>60000){
+ if(last&&now-last>30000){
   const intro=$('limeIntro');
   if(intro){
    intro.classList.add('show');
