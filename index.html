@@ -237,7 +237,7 @@ $('colorBackdrop').addEventListener('click',e=>{if(e.target===$('colorBackdrop')
    setTimeout(finish,1150);
   }
  }
- window.addEventListener('pagehide',()=>{try{localStorage.setItem(key,String(Date.now()))}catch(e)},{capture:true});
+ window.addEventListener('pagehide',()=>{try{localStorage.setItem(key,String(Date.now()))}catch(e){}},{capture:true});
 })();
 render();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 </script></body></html>
