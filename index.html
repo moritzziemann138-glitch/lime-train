@@ -67,27 +67,92 @@ let days=loadDays(),current=0,modalState=null,menuBlockId=null;
 function save(){try{localStorage.setItem(STORAGE,JSON.stringify(days))}catch(e){}}
 function sharePlan(){save();try{const bytes=new TextEncoder().encode(JSON.stringify(days));let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));const encoded=btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const url=location.origin+location.pathname+location.search+'#plan='+encoded;if(navigator.share){navigator.share({title:'LIME TRAIN – mein Trainingsplan',text:'Mein aktueller Trainingsplan:',url}).catch(err=>{if(err&&err.name!=='AbortError')copyShareUrl(url)})}else copyShareUrl(url)}catch(e){alert('Der Trainingsplan-Link konnte nicht erstellt werden.')}}function copyShareUrl(url){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(()=>alert('Dein persönlicher Trainingsplan-Link wurde kopiert. Du kannst ihn jetzt verschicken.')).catch(()=>prompt('Kopiere diesen Link:',url))}else prompt('Kopiere diesen Link:',url)}
 
-function exportPlanPdf(){
+async function exportPlanPdf(){
  save();
- const sheets=days.map((day,dayIndex)=>{
-  const sections=day.blocks.filter(block=>block.items&&block.items.length).map(block=>{
-   if(block.type==='exercise'){
-    const rows=block.items.map((item,index)=>'<tr><td class="number">'+(index+1)+'</td><td class="exercise">'+safe(item.name||'Übung')+'</td><td>'+safe(item.muscle||'—')+'</td><td>'+safe(item.equipment||'—')+'</td></tr>').join('');
-    return '<section class="exercise-section"><h3>ÜBUNGEN</h3><table><thead><tr><th>NR.</th><th>ÜBUNG</th><th>MUSKEL</th><th>GERÄT / VARIANTE</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
+ const button=$('exportPdf');
+ const original=button.innerHTML;
+ button.disabled=true;
+ button.style.opacity='.55';
+ try{
+  if(!window.jspdf?.jsPDF){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
+    script.onload=resolve;script.onerror=()=>reject(new Error('PDF-Bibliothek konnte nicht geladen werden.'));
+    document.head.appendChild(script);
+   });
+  }
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+  const W=210,H=297,left=16,right=16,contentW=W-left-right;
+  const lime=[186,255,53],bg=[7,10,6],panel=[16,23,15],alt=[11,16,10],line=[52,69,43],white=[232,238,229],muted=[170,180,164];
+  let y=0,dayIndex=0;
+  function background(){pdf.setFillColor(...bg);pdf.rect(0,0,W,H,'F');}
+  function dayHeader(day,continuation){
+   background();pdf.setFillColor(...lime);pdf.rect(left,17,18,1.5,'F');
+   pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(23);pdf.text(day.name.toUpperCase()+(continuation?' · FORTSETZUNG':''),left,34);
+   pdf.setTextColor(...muted);pdf.setFontSize(8);pdf.text('TRAININGSPLAN',left,41);
+   y=55;
+  }
+  function ensureSpace(height,day){
+   if(y+height>H-17){pdf.addPage();dayHeader(day,true);}
+  }
+  function wrapped(text,width,size,bold){
+   pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);
+   return pdf.splitTextToSize(String(text||'—'),width);
+  }
+  function simpleSection(block,day){
+   const title=String(block.title||'').toUpperCase();
+   const titleH=10;
+   const rows=block.items.map((item,index)=>wrapped((index+1)+'. '+(item.name||''),contentW-10,9,false));
+   let total=titleH+rows.reduce((n,r)=>n+Math.max(7,r.length*4.5+4),0)+2;
+   if(total>H-75){ensureSpace(24,day);pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text(title,left,y);y+=7;
+    block.items.forEach((item,index)=>{const lines=wrapped((index+1)+'. '+(item.name||''),contentW-10,9,false);let h=Math.max(7,lines.length*4.5+4);ensureSpace(h,day);pdf.setFillColor(...panel);pdf.setDrawColor(...line);pdf.rect(left,y,contentW,h,'FD');pdf.setTextColor(...white);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text(lines,left+4,y+5);y+=h;});y+=9;return;
    }
-   const title=(block.title||'').toUpperCase();
-   const items=block.items.map((item,index)=>'<div class="simple-row">'+(index+1)+'. '+safe(item.name||'')+'</div>').join('');
-   return '<section class="simple-section"><h3>'+safe(title)+'</h3>'+items+'</section>';
-  }).join('');
-  return '<section class="day-sheet"><div class="accent-line"></div><header class="pdf-header"><h1>'+safe(day.name.toUpperCase())+'</h1><div class="subtitle">TRAININGSPLAN</div></header>'+sections+'</section>';
- }).join('');
- const printHtml='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LIME TRAIN – Trainingsplan</title><style>'+
- '@page{size:A4;margin:16mm 15mm 17mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#070a06;color:#e8eee5;font-family:Arial,Helvetica,sans-serif;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}.day-sheet{break-after:page;page-break-after:always;min-height:250mm}.day-sheet:last-child{break-after:auto;page-break-after:auto}.accent-line{width:52px;height:5px;background:#baff35;margin:0 0 34px 8px}.pdf-header{margin:0 0 24px 8px}.pdf-header h1{font-size:25pt;line-height:1.05;letter-spacing:.2px;margin:0;color:#baff35;font-weight:800}.subtitle{margin-top:7px;color:#aab4a4;font-size:8pt;letter-spacing:.7px;font-weight:700}.simple-section{margin:0 8px 29px;border:1px solid #34452b;background:#10170f;break-inside:avoid}.simple-section h3,.exercise-section h3{margin:0 0 0;color:#baff35;font-size:12pt;font-weight:800;letter-spacing:.2px}.simple-section h3{padding:9px 12px;border-bottom:1px solid #34452b}.simple-row{padding:9px 12px;color:#d9dfd5;font-size:9.5pt;line-height:1.25;border-bottom:1px solid #253222}.simple-row:last-child{border-bottom:0}.exercise-section{margin:0 8px 24px;break-inside:auto}.exercise-section h3{margin:0 0 10px}.exercise-section table{width:100%;border-collapse:collapse;table-layout:auto;font-size:9pt}.exercise-section thead{display:table-header-group}.exercise-section th{background:#baff35;color:#10170b;text-align:left;padding:9px 8px;font-size:8pt;font-weight:900}.exercise-section td{padding:9px 8px;border:1px solid #34452b;vertical-align:middle;line-height:1.3;color:#d4dbd0;background:#10170f}.exercise-section tbody tr:nth-child(even) td{background:#0b100a}.exercise-section tr{break-inside:avoid;page-break-inside:avoid}.exercise-section .number{width:6%;text-align:center;color:#baff35;font-weight:900}.exercise-section th:first-child{width:6%}.exercise-section th:nth-child(2){width:36%}.exercise-section th:nth-child(3){width:28%}.exercise-section th:nth-child(4){width:30%}@media screen{html,body{background:#070a06}.day-sheet{max-width:180mm;margin:0 auto 30px;padding:0 0 20px;min-height:260mm}.exercise-section td{border-color:#34452b}}'+
- '</style></head><body>'+sheets+'</body></html>';
- const printWindow=window.open('','_blank');
- if(!printWindow){alert('Der PDF-Druck wurde vom Browser blockiert. Erlaube Pop-ups für diese Seite und versuche es erneut.');return}
- printWindow.document.open();printWindow.document.write(printHtml);printWindow.document.close();
- setTimeout(()=>{try{printWindow.focus();printWindow.print()}catch(error){alert('Der Druckdialog konnte nicht geöffnet werden.')}},500);
+   ensureSpace(total,day);pdf.setFillColor(...panel);pdf.setDrawColor(...line);pdf.rect(left,y,contentW,total,'FD');pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text(title,left+4,y+7);let rowY=y+titleH;
+   rows.forEach((lines,index)=>{const h=Math.max(7,lines.length*4.5+4);pdf.setFillColor(...panel);pdf.rect(left+0.2,rowY,contentW-0.4,h,'F');pdf.setTextColor(...white);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text(lines,left+4,rowY+5);rowY+=h;});
+   y+=total+12;
+  }
+  function exerciseSection(block,day){
+   const cols=[10,65,48,55],headers=['NR.','ÜBUNG','MUSKEL','GERÄT / VARIANTE'];
+   pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text('ÜBUNGEN',left,y);y+=8;
+   pdf.setFillColor(...lime);pdf.rect(left,y,contentW,9,'F');let xx=left;
+   headers.forEach((head,i)=>{pdf.setTextColor(...bg);pdf.setFont('helvetica','bold');pdf.setFontSize(7.5);pdf.text(head,xx+2,y+5.8);xx+=cols[i];});y+=9;
+   block.items.forEach((item,index)=>{
+    const values=[String(index+1),item.name||'Übung',item.muscle||'—',item.equipment||'—'];
+    const wrappedCells=values.map((v,i)=>wrapped(v,cols[i]-4,8,i===1));
+    const lines=Math.max(...wrappedCells.map(a=>a.length));const rowH=Math.max(9,lines*4+4);
+    ensureSpace(rowH+1,day);
+    const rowIndex=index;
+    pdf.setFillColor(...(rowIndex%2===0?panel:alt));pdf.setDrawColor(...line);pdf.rect(left,y,contentW,rowH,'FD');
+    let x=left;
+    wrappedCells.forEach((arr,i)=>{pdf.setTextColor(...(i===0?lime:white));pdf.setFont('helvetica',i===1?'bold':'normal');pdf.setFontSize(8);pdf.text(arr,x+2,y+5);x+=cols[i];if(i<3){pdf.setDrawColor(...line);pdf.line(x,y,x,y+rowH);}});
+    y+=rowH;
+   });
+   y+=12;
+  }
+  days.forEach((day,index)=>{
+   if(index>0)pdf.addPage();
+   dayHeader(day,false);
+   day.blocks.filter(block=>block.items&&block.items.length).forEach(block=>{
+    if(block.type==='exercise')exerciseSection(block,day);else simpleSection(block,day);
+   });
+  });
+  const blob=pdf.output('blob');
+  const file=new File([blob],'LIME-TRAIN-Trainingsplan.pdf',{type:'application/pdf'});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'LIME TRAIN – Trainingsplan',text:'Mein aktueller Trainingsplan'});
+  }else{
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement('a');link.href=url;link.download=file.name;link.rel='noopener';document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.share){window.open(url,'_blank');}
+  }
+ }catch(error){
+  if(error?.name!=='AbortError')alert('PDF konnte nicht erstellt oder geteilt werden: '+(error?.message||'Unbekannter Fehler'));
+ }finally{
+  button.disabled=false;button.style.opacity='';button.innerHTML=original;
+ }
 }
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('editBrandName').onclick=()=>{const current=$('brandName').textContent||'Moritz';const next=prompt('Name eingeben:',current);if(next!==null&&next.trim()){const value=next.trim().slice(0,24);$('brandName').textContent=value;try{localStorage.setItem('limeTrainBrandName_v1',value)}catch(e){}}};try{const savedName=localStorage.getItem('limeTrainBrandName_v1');if(savedName)$('brandName').textContent=savedName}catch(e){};function render(){const day=days[current];$('dayTitle').textContent=day.name;$('counter').textContent=day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.filter(x=>x.done).length,0)+' / '+day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.length,0)+' erledigt';document.querySelectorAll('.daynav button').forEach((b,i)=>{b.classList.toggle('active',i===current);b.textContent=days[i].name.toUpperCase()});const root=$('blocks');root.innerHTML='';day.blocks.forEach(block=>{const card=document.createElement('section');card.className='card'+(block.items.length?'':' empty-block');card.dataset.block=block.id;const head=document.createElement('div');head.className='cardhead';head.innerHTML='<span class="dot"></span><button type="button" class="drag-handle block-drag" aria-label="Block verschieben" title="Gedrückt halten zum Verschieben">⠿</button><button class="block-title" data-action="rename-block" title="Tippen zum Umbenennen"></button>'+(block.type==='exercise'?'<button type="button" class="block-start" data-start-block="'+safe(block.id)+'" aria-label="Diesen Übungsblock starten" title="Diesen Block starten">▶</button>':'')+'<button class="icon-btn menu-btn" data-action="menu" aria-label="Blockoptionen">···</button>';head.querySelector('.block-title').textContent=block.title;card.appendChild(head);const list=document.createElement('div');list.className='entries';block.items.forEach((item,i)=>{const entry=document.createElement('div');entry.className='entry'+(item.done?' done':'');entry.dataset.item=item.id;const meta=block.type==='exercise'?[item.muscle,item.equipment].filter(Boolean).map(safe).join(' · '):'';entry.innerHTML='<button type="button" class="drag-handle item-drag" aria-label="Eintrag verschieben" title="Gedrückt halten zum Verschieben">⠿</button><span class="step">'+String(i+1).padStart(2,'0')+'</span><div class="entry-main"><div class="entry-name" data-action="edit-item" title="Tippen zum Bearbeiten"></div>'+(meta?'<div class="entry-meta">'+meta+'</div>':'')+'</div><div class="entry-actions">'+(block.type==='exercise'?'<button class="exercise-info" data-action="info" aria-label="Trainingsdaten anzeigen">!</button><button class="donebtn" data-action="toggle" aria-label="Als erledigt markieren">'+(item.done?'✓':'○')+'</button>':'')+'</div>';entry.querySelector('.entry-name').textContent=item.name;list.appendChild(entry)});card.appendChild(list);root.appendChild(card)});const total=day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.length,0),done=day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.filter(x=>x.done).length,0);$('progressBar').style.width=(total?done/total*100:0)+'%'}function blockById(id){return days[current].blocks.find(b=>b.id===id)}function itemById(id){for(const b of days[current].blocks){const x=b.items.find(i=>i.id===id);if(x)return{block:b,item:x}}return null}
