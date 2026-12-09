@@ -234,8 +234,7 @@ $('colorBackdrop').addEventListener('click',e=>{if(e.target===$('colorBackdrop')
    intro.classList.add('show');
    intro.setAttribute('aria-hidden','false');
    const finish=()=>{intro.classList.remove('show');intro.style.display='none';intro.setAttribute('aria-hidden','true')};
-   intro.addEventListener('animationend',e=>{if(e.target===intro)finish()},{once:true});
-   setTimeout(finish,1450);
+   setTimeout(finish,1150);
   }
  }
  window.addEventListener('pagehide',()=>{try{localStorage.setItem(key,String(Date.now()))}catch(e)},{capture:true});
