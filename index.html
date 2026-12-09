@@ -69,90 +69,69 @@ function sharePlan(){save();try{const bytes=new TextEncoder().encode(JSON.string
 
 async function exportPlanPdf(){
  save();
- const button=$('exportPdf');
- const original=button.innerHTML;
- button.disabled=true;
- button.style.opacity='.55';
+ const button=$('exportPdf'),original=button.innerHTML;
+ button.disabled=true;button.style.opacity='.55';
  try{
-  if(!window.jspdf?.jsPDF){
-   await new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
-    script.onload=resolve;script.onerror=()=>reject(new Error('PDF-Bibliothek konnte nicht geladen werden.'));
-    document.head.appendChild(script);
-   });
-  }
-  const {jsPDF}=window.jspdf;
-  const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
-  const W=210,H=297,left=16,right=16,contentW=W-left-right;
+  // Build a standards-compliant PDF locally: no CDN, network request, or third-party library.
+  const W=595.28,H=841.89,margin=45,contentW=W-margin*2;
   const lime=[186,255,53],bg=[7,10,6],panel=[16,23,15],alt=[11,16,10],line=[52,69,43],white=[232,238,229],muted=[170,180,164];
-  let y=0,dayIndex=0;
-  function background(){pdf.setFillColor(...bg);pdf.rect(0,0,W,H,'F');}
-  function dayHeader(day,continuation){
-   background();pdf.setFillColor(...lime);pdf.rect(left,17,18,1.5,'F');
-   pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(23);pdf.text(day.name.toUpperCase()+(continuation?' · FORTSETZUNG':''),left,34);
-   pdf.setTextColor(...muted);pdf.setFontSize(8);pdf.text('TRAININGSPLAN',left,41);
-   y=55;
+  const enc=s=>String(s??'').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/ä/g,'\\344').replace(/ö/g,'\\366').replace(/ü/g,'\\374').replace(/Ä/g,'\\304').replace(/Ö/g,'\\326').replace(/Ü/g,'\\334').replace(/ß/g,'\\337').replace(/·/g,'-').replace(/[–—]/g,'-').replace(/×/g,'x').replace(/[^\x20-\x7e\\]/g,'?');
+  const rgb=a=>a.map(v=>(v/255).toFixed(3)).join(' ');
+  const pages=[];
+  let cmds=[],y=0,day=null;
+  const text=(s,x,top,size,color=white,bold=false)=>{cmds.push('BT /F'+(bold?'2':'1')+' '+size+' Tf '+rgb(color)+' rg 1 0 0 1 '+x.toFixed(2)+' '+(H-top-size).toFixed(2)+' Tm ('+enc(s)+') Tj ET');};
+  const rect=(x,top,w,h,fill,stroke=null)=>{cmds.push(rgb(fill)+' rg '+x+' '+(H-top-h)+' '+w+' '+h+' re f');if(stroke)cmds.push(rgb(stroke)+' RG 0.6 w '+x+' '+(H-top-h)+' '+w+' '+h+' re S');};
+  const rule=(x1,t,x2,color=line)=>cmds.push(rgb(color)+' RG 0.5 w '+x1+' '+(H-t)+' m '+x2+' '+(H-t)+' l S');
+  const wrap=(s,maxChars)=>{const words=String(s||'—').split(/\s+/),out=[];let lineText='';for(const word of words){const test=lineText?lineText+' '+word:word;if(test.length>maxChars&&lineText){out.push(lineText);lineText=word}else lineText=test}if(lineText)out.push(lineText);return out.length?out:['—']};
+  function newPage(d,continuation=false){if(cmds.length)pages.push(cmds.join('\n'));cmds=[];day=d;rect(0,0,W,H,bg);rect(margin,43,52,4,lime);text(d.name.toUpperCase()+(continuation?' - FORTSETZUNG':''),margin,68,25,lime,true);text('TRAININGSPLAN',margin,101,8,muted,true);y=139;}
+  function need(h){if(y+h>H-42)newPage(day,true);}
+  function sectionSimple(block){
+   const title=String(block.title||'').toUpperCase();let rows=block.items.map((it,i)=>wrap((i+1)+'. '+(it.name||''),78));
+   const total=30+rows.reduce((n,r)=>n+Math.max(23,r.length*12+10),0);
+   if(total<H-190){need(total);rect(margin,y,contentW,26,panel,line);text(title,margin+10,y+7,11,lime,true);y+=26;rows.forEach((lines,i)=>{const h=Math.max(23,lines.length*12+10);rect(margin,y,contentW,h,panel,line);lines.forEach((s,j)=>text(s,margin+10,y+6+j*12,9,white));y+=h});y+=17;}
+   else{need(28);text(title,margin,y,11,lime,true);y+=20;block.items.forEach((it,i)=>{const lines=wrap((i+1)+'. '+(it.name||''),78),h=Math.max(23,lines.length*12+10);need(h);rect(margin,y,contentW,h,panel,line);lines.forEach((s,j)=>text(s,margin+10,y+6+j*12,9,white));y+=h});y+=15;}
   }
-  function ensureSpace(height,day){
-   if(y+height>H-17){pdf.addPage();dayHeader(day,true);}
+  function sectionExercises(block){
+   need(46);text('ÜBUNGEN',margin,y,11,lime,true);y+=18;
+   const widths=[34,190,145,136],heads=['NR.','ÜBUNG','MUSKEL','GERÄT / VARIANTE'];
+   rect(margin,y,contentW,25,lime);let x=margin;heads.forEach((h,i)=>{text(h,x+6,y+7,7,bg,true);x+=widths[i]});y+=25;
+   block.items.forEach((it,i)=>{
+    const vals=[String(i+1),it.name||'Übung',it.muscle||'—',it.equipment||'—'];
+    const cells=vals.map((v,j)=>wrap(v,Math.max(5,Math.floor(widths[j]/(j===0?8:j===1?7:7.5)))));
+    const lines=Math.max(...cells.map(a=>a.length)),h=Math.max(27,lines*12+12);need(h);
+    rect(margin,y,contentW,h,i%2?alt:panel,line);let xx=margin;
+    cells.forEach((arr,j)=>{arr.forEach((s,k)=>text(s,xx+6,y+7+k*12,8,j===0?lime:white,j===1));xx+=widths[j];if(j<3)rule(xx,y+h,xx,line)});
+    y+=h;
+   });y+=18;
   }
-  function wrapped(text,width,size,bold){
-   pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(size);
-   return pdf.splitTextToSize(String(text||'—'),width);
-  }
-  function simpleSection(block,day){
-   const title=String(block.title||'').toUpperCase();
-   const titleH=10;
-   const rows=block.items.map((item,index)=>wrapped((index+1)+'. '+(item.name||''),contentW-10,9,false));
-   let total=titleH+rows.reduce((n,r)=>n+Math.max(7,r.length*4.5+4),0)+2;
-   if(total>H-75){ensureSpace(24,day);pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text(title,left,y);y+=7;
-    block.items.forEach((item,index)=>{const lines=wrapped((index+1)+'. '+(item.name||''),contentW-10,9,false);let h=Math.max(7,lines.length*4.5+4);ensureSpace(h,day);pdf.setFillColor(...panel);pdf.setDrawColor(...line);pdf.rect(left,y,contentW,h,'FD');pdf.setTextColor(...white);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text(lines,left+4,y+5);y+=h;});y+=9;return;
-   }
-   ensureSpace(total,day);pdf.setFillColor(...panel);pdf.setDrawColor(...line);pdf.rect(left,y,contentW,total,'FD');pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text(title,left+4,y+7);let rowY=y+titleH;
-   rows.forEach((lines,index)=>{const h=Math.max(7,lines.length*4.5+4);pdf.setFillColor(...panel);pdf.rect(left+0.2,rowY,contentW-0.4,h,'F');pdf.setTextColor(...white);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text(lines,left+4,rowY+5);rowY+=h;});
-   y+=total+12;
-  }
-  function exerciseSection(block,day){
-   const cols=[10,65,48,55],headers=['NR.','ÜBUNG','MUSKEL','GERÄT / VARIANTE'];
-   pdf.setTextColor(...lime);pdf.setFont('helvetica','bold');pdf.setFontSize(10);pdf.text('ÜBUNGEN',left,y);y+=8;
-   pdf.setFillColor(...lime);pdf.rect(left,y,contentW,9,'F');let xx=left;
-   headers.forEach((head,i)=>{pdf.setTextColor(...bg);pdf.setFont('helvetica','bold');pdf.setFontSize(7.5);pdf.text(head,xx+2,y+5.8);xx+=cols[i];});y+=9;
-   block.items.forEach((item,index)=>{
-    const values=[String(index+1),item.name||'Übung',item.muscle||'—',item.equipment||'—'];
-    const wrappedCells=values.map((v,i)=>wrapped(v,cols[i]-4,8,i===1));
-    const lines=Math.max(...wrappedCells.map(a=>a.length));const rowH=Math.max(9,lines*4+4);
-    ensureSpace(rowH+1,day);
-    const rowIndex=index;
-    pdf.setFillColor(...(rowIndex%2===0?panel:alt));pdf.setDrawColor(...line);pdf.rect(left,y,contentW,rowH,'FD');
-    let x=left;
-    wrappedCells.forEach((arr,i)=>{pdf.setTextColor(...(i===0?lime:white));pdf.setFont('helvetica',i===1?'bold':'normal');pdf.setFontSize(8);pdf.text(arr,x+2,y+5);x+=cols[i];if(i<3){pdf.setDrawColor(...line);pdf.line(x,y,x,y+rowH);}});
-    y+=rowH;
-   });
-   y+=12;
-  }
-  days.forEach((day,index)=>{
-   if(index>0)pdf.addPage();
-   dayHeader(day,false);
-   day.blocks.filter(block=>block.items&&block.items.length).forEach(block=>{
-    if(block.type==='exercise')exerciseSection(block,day);else simpleSection(block,day);
-   });
+  days.forEach((d,i)=>{newPage(d,false);d.blocks.filter(b=>b.items&&b.items.length).forEach(b=>b.type==='exercise'?sectionExercises(b):sectionSimple(b));});
+  if(cmds.length)pages.push(cmds.join('\n'));
+  const objects=[];
+  const add=o=>(objects.push(o),objects.length);
+  const catalogId=add(''),pagesId=add(''),font1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),font2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const pageIds=[];
+  pages.forEach(stream=>{
+   const streamId=add('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
+   const pageId=add('<< /Type /Page /Parent '+pagesId+' 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 '+font1+' 0 R /F2 '+font2+' 0 R >> >> /Contents '+streamId+' 0 R >>');
+   pageIds.push(pageId);
   });
-  const blob=pdf.output('blob');
+  objects[pagesId-1]='<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>';
+  objects[catalogId-1]='<< /Type /Catalog /Pages '+pagesId+' 0 R >>';
+  let pdf='%PDF-1.4\n%LIME TRAIN\n',offsets=[0];
+  objects.forEach((obj,i)=>{offsets.push(new TextEncoder().encode(pdf).length);pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'});
+  const xref=new TextEncoder().encode(pdf).length;
+  pdf+='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';
+  for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  pdf+='trailer\n<< /Size '+(objects.length+1)+' /Root '+catalogId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  const blob=new Blob([pdf],{type:'application/pdf'});
   const file=new File([blob],'LIME-TRAIN-Trainingsplan.pdf',{type:'application/pdf'});
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-   await navigator.share({files:[file],title:'LIME TRAIN – Trainingsplan',text:'Mein aktueller Trainingsplan'});
+   await navigator.share({files:[file],title:'LIME TRAIN - Trainingsplan'});
   }else{
-   const url=URL.createObjectURL(blob);
-   const link=document.createElement('a');link.href=url;link.download=file.name;link.rel='noopener';document.body.appendChild(link);link.click();link.remove();
-   setTimeout(()=>URL.revokeObjectURL(url),60000);
-   if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.share){window.open(url,'_blank');}
+   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
- }catch(error){
-  if(error?.name!=='AbortError')alert('PDF konnte nicht erstellt oder geteilt werden: '+(error?.message||'Unbekannter Fehler'));
- }finally{
-  button.disabled=false;button.style.opacity='';button.innerHTML=original;
- }
+ }catch(error){if(error?.name!=='AbortError')alert('PDF konnte nicht erstellt oder geteilt werden: '+(error?.message||'Unbekannter Fehler'))}
+ finally{button.disabled=false;button.style.opacity='';button.innerHTML=original}
 }
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('editBrandName').onclick=()=>{const current=$('brandName').textContent||'Moritz';const next=prompt('Name eingeben:',current);if(next!==null&&next.trim()){const value=next.trim().slice(0,24);$('brandName').textContent=value;try{localStorage.setItem('limeTrainBrandName_v1',value)}catch(e){}}};try{const savedName=localStorage.getItem('limeTrainBrandName_v1');if(savedName)$('brandName').textContent=savedName}catch(e){};function render(){const day=days[current];$('dayTitle').textContent=day.name;$('counter').textContent=day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.filter(x=>x.done).length,0)+' / '+day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.length,0)+' erledigt';document.querySelectorAll('.daynav button').forEach((b,i)=>{b.classList.toggle('active',i===current);b.textContent=days[i].name.toUpperCase()});const root=$('blocks');root.innerHTML='';day.blocks.forEach(block=>{const card=document.createElement('section');card.className='card'+(block.items.length?'':' empty-block');card.dataset.block=block.id;const head=document.createElement('div');head.className='cardhead';head.innerHTML='<span class="dot"></span><button type="button" class="drag-handle block-drag" aria-label="Block verschieben" title="Gedrückt halten zum Verschieben">⠿</button><button class="block-title" data-action="rename-block" title="Tippen zum Umbenennen"></button>'+(block.type==='exercise'?'<button type="button" class="block-start" data-start-block="'+safe(block.id)+'" aria-label="Diesen Übungsblock starten" title="Diesen Block starten">▶</button>':'')+'<button class="icon-btn menu-btn" data-action="menu" aria-label="Blockoptionen">···</button>';head.querySelector('.block-title').textContent=block.title;card.appendChild(head);const list=document.createElement('div');list.className='entries';block.items.forEach((item,i)=>{const entry=document.createElement('div');entry.className='entry'+(item.done?' done':'');entry.dataset.item=item.id;const meta=block.type==='exercise'?[item.muscle,item.equipment].filter(Boolean).map(safe).join(' · '):'';entry.innerHTML='<button type="button" class="drag-handle item-drag" aria-label="Eintrag verschieben" title="Gedrückt halten zum Verschieben">⠿</button><span class="step">'+String(i+1).padStart(2,'0')+'</span><div class="entry-main"><div class="entry-name" data-action="edit-item" title="Tippen zum Bearbeiten"></div>'+(meta?'<div class="entry-meta">'+meta+'</div>':'')+'</div><div class="entry-actions">'+(block.type==='exercise'?'<button class="exercise-info" data-action="info" aria-label="Trainingsdaten anzeigen">!</button><button class="donebtn" data-action="toggle" aria-label="Als erledigt markieren">'+(item.done?'✓':'○')+'</button>':'')+'</div>';entry.querySelector('.entry-name').textContent=item.name;list.appendChild(entry)});card.appendChild(list);root.appendChild(card)});const total=day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.length,0),done=day.blocks.filter(b=>b.type==='exercise').reduce((n,b)=>n+b.items.filter(x=>x.done).length,0);$('progressBar').style.width=(total?done/total*100:0)+'%'}function blockById(id){return days[current].blocks.find(b=>b.id===id)}function itemById(id){for(const b of days[current].blocks){const x=b.items.find(i=>i.id===id);if(x)return{block:b,item:x}}return null}
