@@ -1,5 +1,5 @@
-const CACHE="lime-train-v26";
-const FILES=["./","./index.html","./manifest.webmanifest","./icon.svg"];
+const CACHE="lime-train-v27";
+const FILES=["./","./index.html","./manifest.webmanifest","./icon.svg","./apple-touch-icon.png","./icon-512.png"];
 
 self.addEventListener("install",event=>{
   event.waitUntil(
